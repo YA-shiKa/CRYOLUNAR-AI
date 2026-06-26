@@ -1,0 +1,73 @@
+# ============================================================
+# CryoLunar AI — Dependencies
+# ============================================================
+
+# ── Core Python ──────────────────────────────────────────────
+numpy>=1.24.0
+pandas>=2.0.0
+scipy>=1.11.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+tqdm>=4.65.0
+pyyaml>=6.0
+python-dotenv>=1.0.0
+joblib>=1.3.0
+
+# ── Deep Learning ────────────────────────────────────────────
+torch>=2.1.0
+torchvision>=0.16.0
+torchaudio>=2.1.0
+# tensorflow>=2.13.0    # Uncomment for baseline comparison
+einops>=0.7.0           # Attention reshaping
+timm>=0.9.0             # Pre-trained vision models
+
+# ── Remote Sensing & GIS ─────────────────────────────────────
+gdal>=3.7.0
+rasterio>=1.3.0
+pyproj>=3.6.0
+shapely>=2.0.0
+fiona>=1.9.0
+geopandas>=0.14.0
+pyephem>=3.7.7.1        # Ephemeris / solar geometry
+astropy>=5.3.0          # Astronomical calculations
+
+# ── SAR Processing ───────────────────────────────────────────
+# Note: ESA SNAP is used via snappy (install separately from ESA)
+# pip install esa-snappy  OR use snap-python bridge
+speckle-filter>=0.1.0   # Pure Python SAR speckle filtering
+
+# ── Path Planning ────────────────────────────────────────────
+networkx>=3.1.0
+
+# ── Visualization & Dashboard ────────────────────────────────
+folium>=0.14.0
+plotly>=5.17.0
+dash>=2.14.0
+dash-leaflet>=0.1.23
+branca>=0.7.0
+
+# ── PDF Report Generation ────────────────────────────────────
+fpdf2>=2.7.6
+Pillow>=10.0.0
+reportlab>=4.0.0
+
+# ── Image Processing ─────────────────────────────────────────
+opencv-python>=4.8.0
+scikit-image>=0.21.0
+
+# ── Data I/O ─────────────────────────────────────────────────
+h5py>=3.9.0
+netCDF4>=1.6.4
+zarr>=2.16.0
+xarray>=2023.6.0
+
+# ── Testing ──────────────────────────────────────────────────
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# ── Dev & Notebook ───────────────────────────────────────────
+jupyter>=1.0.0
+ipywidgets>=8.1.0
+black>=23.0.0
+flake8>=6.1.0

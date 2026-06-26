@@ -1,0 +1,231 @@
+# ============================================================
+# CryoLunar AI — Master Configuration
+# Bharatiya Antariksh Hackathon 2026
+# Team: CryoLunar AI | Bennett University
+# ============================================================
+
+project:
+  name: "CryoLunar AI"
+  version: "1.0.0"
+  description: "Subsurface Ice Detection in Lunar South Polar Regions"
+  output_dir: "data/outputs"
+  report_dir: "reports"
+
+# ── DATA SOURCES ────────────────────────────────────────────
+data:
+  dfsar:
+    l_band_path: "data/raw/dfsar_l_band.tif" # DFSAR L-band (1.25 GHz)
+    s_band_path: "data/raw/dfsar_s_band.tif" # DFSAR S-band (2.5 GHz)
+    cpr_path: "data/raw/cpr_map.tif" # Circular Polarisation Ratio
+    source: "ISRO PRADAN Portal"
+    resolution_m: 75 # DFSAR ground resolution
+  ohrc:
+    path: "data/raw/ohrc_imagery.tif" # OHRC panchromatic
+    source: "ISRO PRADAN Portal"
+    resolution_m: 0.32 # Sub-meter OHRC resolution
+  lola_dem:
+    path: "data/raw/lola_dem.tif" # NASA LOLA terrain model
+    source: "NASA PDS Geosciences Node"
+    resolution_m: 30
+  roi:
+    # Lunar South Pole Region of Interest
+    lat_min: -89.9
+    lat_max: -85.0
+    lon_min: -180.0
+    lon_max: 180.0
+    center_lat: -89.5
+    center_lon: 0.0
+    description: "Lunar South Polar Region (PSR-rich zone)"
+
+# ── PREPROCESSING ────────────────────────────────────────────
+preprocessing:
+  radiometric_calibration:
+    apply: true
+    sigma_nought: true
+    incidence_angle_correction: true
+  speckle_filter:
+    type: "lee" # lee | refined_lee | gamma_map | boxcar
+    window_size: 7
+    num_looks: 4
+  coregistration:
+    method: "cross_correlation"
+    polynomial_order: 2
+    max_shift_pixels: 50
+  shadow_mask:
+    solar_elevation_threshold_deg: 2.0
+    apply_topographic_shadow: true
+  dem_correction:
+    apply_slope_correction: true
+    apply_aspect_correction: true
+  output_crs: "EPSG:4326"
+  output_dtype: "float32"
+
+# ── FEATURE ENGINEERING ──────────────────────────────────────
+features:
+  backscatter:
+    compute_l_band: true
+    compute_s_band: true
+    normalize: true
+  cpr:
+    anomaly_threshold: 1.0 # CPR > 1.0 flags coherent scattering (ice)
+    high_cpr_threshold: 2.0 # Very high CPR — strong ice candidate
+    window_size: 5
+  roughness:
+    method: "stdev" # stdev | TRI | ruggedness
+    window_size: 5
+  shadow_fraction:
+    compute: true
+    window_size: 11
+  texture:
+    glcm_features: ["contrast", "homogeneity", "energy", "correlation"]
+    glcm_distances: [1, 3, 5]
+  thermal:
+    use_temperature_model: true # Analytical PSR temperature proxy
+    max_temp_threshold_k: 110 # Below 110K — ice stable
+  patch_size: 64 # Pixels per training patch
+  stride: 32 # Patch extraction stride
+  augmentation:
+    horizontal_flip: true
+    vertical_flip: true
+    rotation_degrees: [90, 180, 270]
+    noise_std: 0.02
+
+# ── MODEL ───────────────────────────────────────────────────
+model:
+  architecture: "DualBranchCNNAttention"
+  sar_branch:
+    in_channels: 4 # L-band, S-band, CPR, roughness
+    conv_layers: [32, 64, 128, 256]
+    kernel_size: 3
+    dropout: 0.3
+  optical_branch:
+    in_channels: 3 # OHRC, slope, shadow_fraction
+    conv_layers: [32, 64, 128, 256]
+    kernel_size: 3
+    dropout: 0.3
+  attention_fusion:
+    type: "channel_spatial"
+    reduction_ratio: 16
+    fusion_channels: 512
+  classifier:
+    hidden_dims: [256, 128]
+    output_classes: 3 # 0=no_ice, 1=possible_ice, 2=probable_ice
+    dropout: 0.4
+  uncertainty:
+    method: "mc_dropout"
+    num_forward_passes: 50
+    dropout_rate: 0.3
+
+# ── TRAINING ────────────────────────────────────────────────
+training:
+  epochs: 100
+  batch_size: 16
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  scheduler:
+    type: "cosine_annealing"
+    T_max: 100
+    eta_min: 0.00001
+  loss:
+    type: "focal_loss" # Handles class imbalance
+    gamma: 2.0
+    alpha: [0.6, 0.3, 0.1] # ice >> no_ice weighting
+  optimizer: "adamw"
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+  validation_split: 0.2
+  test_split: 0.1
+  seed: 42
+  save_best: true
+  checkpoint_dir: "data/outputs/checkpoints"
+  label_smoothing: 0.05
+
+# ── ICE MAPPING ─────────────────────────────────────────────
+ice_mapping:
+  probability_thresholds:
+    high: 0.75 # Zone A — high confidence ice
+    medium: 0.45 # Zone B — moderate confidence
+    low: 0.20 # Zone C — low confidence
+  spatial_smoothing:
+    apply: true
+    kernel_size: 5
+  minimum_patch_area_km2: 0.5 # Filter tiny spurious detections
+  output_format: "geotiff" # geotiff | netcdf | shapefile
+
+# ── LANDING SITE RANKER ──────────────────────────────────────
+landing_site:
+  scoring_weights:
+    ice_probability: 0.45
+    slope_safety: 0.30
+    hazard_clearance: 0.15
+    communication_window: 0.10
+  constraints:
+    max_slope_deg: 10.0 # Lander slope constraint
+    min_flat_radius_m: 200 # Minimum flat landing radius
+    min_sun_visibility_pct: 60 # Solar power requirement
+    max_boulder_density: 0.15 # Boulder density fraction
+  num_top_sites: 10
+  candidate_resolution_km: 1.0 # Grid resolution for site candidates
+
+# ── ROVER PATH PLANNER ───────────────────────────────────────
+path_planning:
+  algorithm: "astar" # astar | dijkstra
+  cost_weights:
+    distance: 0.25
+    slope: 0.30
+    hazard: 0.30
+    communication_loss: 0.15
+  max_slope_traversable_deg: 15.0
+  max_step_height_m: 0.3
+  rover_speed_kmh: 0.1 # Conservative lunar rover speed
+  traverse_waypoint_spacing_m: 50
+  graph_resolution_m: 30 # Graph node spacing
+  output_format: "json" # json | gpx | kml
+
+# ── GIS DASHBOARD ────────────────────────────────────────────
+dashboard:
+  port: 8050
+  host: "0.0.0.0"
+  debug: false
+  map_center: [-89.5, 0.0]
+  map_zoom: 6
+  layers:
+    - name: "Ice Probability Map"
+      colormap: "YlOrRd"
+      opacity: 0.75
+    - name: "Landing Site Rankings"
+      marker_color: "green"
+    - name: "Rover Traverse"
+      line_color: "cyan"
+      line_weight: 3
+    - name: "Slope Map"
+      colormap: "RdYlGn_r"
+      opacity: 0.5
+    - name: "Shadow Mask"
+      colormap: "Blues"
+      opacity: 0.4
+
+# ── REPORTING ────────────────────────────────────────────────
+report:
+  title: "CryoLunar AI — Mission Planning Report"
+  subtitle: "Lunar South Polar Ice Detection & Landing Site Analysis"
+  organization: "ISRO | Chandrayaan-2 DFSAR + OHRC Analysis"
+  team: "CryoLunar AI — Bennett University"
+  include_sections:
+    - executive_summary
+    - data_description
+    - methodology
+    - ice_probability_maps
+    - landing_site_table
+    - rover_traverse
+    - uncertainty_analysis
+    - recommendations
+  output_format: "pdf" # pdf | html | both
+  dpi: 300
+
+# ── LOGGING ──────────────────────────────────────────────────
+logging:
+  level: "INFO"
+  log_file: "data/outputs/cryolunar.log"
+  console: true
