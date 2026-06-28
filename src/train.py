@@ -21,6 +21,7 @@ from typing import Dict, Any, Optional, Tuple
 
 from src.utils import load_config, setup_logger, ensure_dirs
 from src.model import CryoLunarNet, FocalLoss
+from src.model_adapter import build_model, build_criterion
 
 log = setup_logger("train")
 

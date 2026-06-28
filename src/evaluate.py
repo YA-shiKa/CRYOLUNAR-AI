@@ -120,7 +120,7 @@ def compute_roc_auc(
 
     fpr_arr = np.array(fpr_list)
     tpr_arr = np.array(tpr_list)
-    auc = float(np.trapz(tpr_arr[::-1], fpr_arr[::-1]))
+    auc = float(np.trapezoid(tpr_arr[::-1], fpr_arr[::-1]))
     return fpr_arr, tpr_arr, auc
 
 
@@ -434,7 +434,7 @@ if __name__ == "__main__":
     from src.utils import load_config, generate_synthetic_dfsar, generate_synthetic_ohrc, generate_synthetic_labels
     from src.preprocessing import Preprocessor
     from src.feature_extraction import FeatureExtractor
-    from src.model import build_model
+    from src.model_adapter import build_model
 
     cfg = load_config("config.yaml")
     raw = {**generate_synthetic_dfsar(128, 128), **generate_synthetic_ohrc(128, 128)}
