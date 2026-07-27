@@ -1,0 +1,117 @@
+/* ============================================================
+   CryoLunar AI — Design Tokens
+   Mission-console aesthetic: instrument-panel dark, phosphor-cyan
+   for ice signal, radar-amber for hazard/rover data. Zone colours
+   are locked to the backend's ZONE_COLOURS_RGB for truth-consistency.
+   ============================================================ */
+:root {
+  --bg-void: #090c12;
+  --bg-panel: #10141f;
+  --bg-panel-raised: #161c2b;
+  --bg-panel-hover: #1b2233;
+  --border-hairline: #262e42;
+  --border-hairline-bright: #364258;
+
+  --ice-cyan: #4fd8e8;
+  --ice-cyan-dim: #2a8a96;
+  --ice-cyan-glow: rgba(79, 216, 232, 0.18);
+
+  --hazard-amber: #f2a93b;
+  --hazard-amber-dim: #8a6323;
+
+  --zone-none: #1f2438;
+  --zone-low:  #3468d9;
+  --zone-med:  #f2c14e;
+  --zone-high: #35e08a;
+
+  --text-primary: #e9edf3;
+  --text-secondary: #93a0b4;
+  --text-dim: #5a657c;
+
+  --danger: #e8615d;
+  --success: #35e08a;
+
+  --font-display: 'Space Mono', 'JetBrains Mono', monospace;
+  --font-body: 'Inter', -apple-system, sans-serif;
+
+  --radius-sm: 3px;
+  --radius-md: 6px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root { min-height: 100vh; }
+
+body {
+  background-image:
+    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(79,216,232,0.06), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 10%, rgba(242,169,59,0.05), transparent 55%),
+    linear-gradient(var(--border-hairline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border-hairline) 1px, transparent 1px);
+  background-size: auto, auto, 42px 42px, 42px 42px;
+  background-attachment: fixed;
+  background-color: var(--bg-void);
+}
+
+body::before {
+  content: none;
+}
+
+::selection { background: var(--ice-cyan-glow); color: var(--ice-cyan); }
+
+a { color: inherit; }
+
+button { font-family: inherit; }
+
+.mono { font-family: var(--font-display); letter-spacing: 0.02em; }
+
+.eyebrow {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ice-cyan);
+}
+
+.panel {
+  background: linear-gradient(180deg, var(--bg-panel-raised), var(--bg-panel));
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  position: relative;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -1px; left: 12px; right: 12px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-hairline-bright), transparent);
+}
+
+.scanline-overlay {
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255,255,255,0.018) 0px,
+    rgba(255,255,255,0.018) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg-void); }
+::-webkit-scrollbar-thumb { background: var(--border-hairline-bright); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--ice-cyan-dim); }

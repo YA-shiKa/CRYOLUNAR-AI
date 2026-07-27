@@ -93,6 +93,8 @@ def generate_synthetic_dfsar(height: int = 512, width: int = 512,
     dict with keys: l_band, s_band, cpr, roughness, incidence_angle
     """
     rng = np.random.default_rng(seed)
+    height = max(height, 4)
+    width  = max(width,  4)
 
     # Base terrain backscatter (low sigma0 for lunar regolith)
     l_band = rng.normal(-18, 3, (height, width)).astype(np.float32)
@@ -149,36 +151,55 @@ def generate_synthetic_ohrc(height: int = 512, width: int = 512,
     """
     rng = np.random.default_rng(seed + 1)
 
+    # Guard: minimum useful scene size
+    height = max(height, 4)
+    width  = max(width,  4)
+
     # Base reflectance (lunar regolith ~0.07–0.12 albedo)
     reflectance = np.clip(rng.normal(0.09, 0.02, (height, width)), 0, 1
                           ).astype(np.float32)
 
-    # PSR shadow regions
+    # PSR shadow regions — scale centres to scene size
     shadow_mask = np.zeros((height, width), dtype=np.float32)
-    psr_regions = [(128, 128, 70), (350, 200, 45), (420, 380, 55)]
-    for cy, cx, r in psr_regions:
+    # Define PSR zones as fractions of scene size so they always fit
+    psr_regions_frac = [
+        (0.25, 0.25, 0.14),   # (cy_frac, cx_frac, r_frac)
+        (0.68, 0.39, 0.09),
+        (0.82, 0.74, 0.11),
+    ]
+    for cy_f, cx_f, r_f in psr_regions_frac:
+        cy = int(cy_f * height)
+        cx = int(cx_f * width)
+        r  = max(2, int(r_f * min(height, width)))
         y, x = np.ogrid[:height, :width]
         mask = (y - cy) ** 2 + (x - cx) ** 2 <= r ** 2
-        shadow_mask[mask] = 1.0
-        reflectance[mask] = np.clip(
-            rng.normal(0.02, 0.005, mask.sum()), 0, 0.05
-        )
+        n = int(mask.sum())
+        if n > 0:
+            shadow_mask[mask] = 1.0
+            reflectance[mask] = np.clip(
+                rng.normal(0.02, 0.005, n), 0, 0.05)
 
-    # Synthetic DEM → slope (degrees)
-    dem = rng.normal(0, 300, (height, width)).astype(np.float32)
-    # Smooth DEM
+    # Synthetic DEM → slope / aspect
     from scipy.ndimage import gaussian_filter
-    dem = gaussian_filter(dem, sigma=8)
-    gy, gx = np.gradient(dem, 30)  # 30 m/pixel = LOLA resolution
-    slope = np.degrees(np.arctan(np.sqrt(gx ** 2 + gy ** 2))).astype(np.float32)
-    aspect = np.degrees(np.arctan2(-gx, gy)).astype(np.float32)
+    dem = rng.normal(0, 300, (height, width)).astype(np.float32)
+    sigma = max(1, min(8, min(height, width) // 8))
+    dem   = gaussian_filter(dem, sigma=sigma)
+
+    if dem.size >= 4:
+        gy, gx = np.gradient(dem, 30.0)
+        slope  = np.degrees(
+            np.arctan(np.sqrt(gx**2 + gy**2))).astype(np.float32)
+        aspect = np.degrees(np.arctan2(-gx, gy)).astype(np.float32)
+    else:
+        slope  = np.zeros((height, width), dtype=np.float32)
+        aspect = np.zeros((height, width), dtype=np.float32)
 
     return {
         "reflectance": reflectance,
         "shadow_mask": shadow_mask,
-        "slope": slope,
-        "aspect": aspect,
-        "dem": dem,
+        "slope":       slope,
+        "aspect":      aspect,
+        "dem":         dem,
     }
 
 
@@ -233,6 +254,8 @@ def latlon_to_pixel(lat: float, lon: float, transform) -> Tuple[int, int]:
 def compute_slope_from_dem(dem: np.ndarray,
                             resolution_m: float = 30.0) -> np.ndarray:
     """Compute slope in degrees from a DEM array."""
+    if dem.size < 4:
+        return np.zeros_like(dem, dtype=np.float32)
     gy, gx = np.gradient(dem, resolution_m)
     slope = np.degrees(np.arctan(np.sqrt(gx ** 2 + gy ** 2)))
     return slope.astype(np.float32)
