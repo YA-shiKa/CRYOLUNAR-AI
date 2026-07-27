@@ -4,6 +4,7 @@
 data/raw/
 data/processed/
 data/outputs/checkpoints/*.pt
+data/raw.zip
 *.tif
 *.tiff
 *.hdf5
